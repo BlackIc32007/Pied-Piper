@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>АнтиСкам — Мониторинг TikTok / Instagram</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --bg-panel: #12151c;
+    --bg-panel-2: #171b24;
+    --border: #242937;
+    --text: #e8eaf0;
+    --text-dim: #8b91a3;
+    --accent: #5b8cff;
+    --accent-glow: rgba(91, 140, 255, 0.25);
+    --risk-low: #36c98a;
+    --risk-mid: #e0b13a;
+    --risk-high: #ef5a5a;
+    --risk-high-glow: rgba(239, 90, 90, 0.35);
+    --ig-color: #d6336c;
+    --tt-color: #25f4ee;
+    --mono: "SF Mono", "Cascadia Code", Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(91,140,255,0.06), transparent 35%),
+      radial-gradient(circle at 85% 100%, rgba(239,90,90,0.04), transparent 40%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+
+  header {
+    padding: 28px 36px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand { display: flex; align-items: baseline; gap: 14px; }
+  .brand h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .brand .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .conn-status { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); transition: background 0.3s; }
+  .pulse-dot.live { background: var(--risk-low); box-shadow: 0 0 8px var(--risk-low); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  main {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 36px 60px;
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .panel h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); margin: 0 0 16px; font-weight: 600;
+  }
+
+  .platform-block { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 14px; margin-bottom: 14px; }
+  .platform-block .ph { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .platform-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .platform-dot.tiktok { background: var(--tt-color); }
+  .platform-dot.instagram { background: var(--ig-color); }
+
+  label { display: block; font-size: 12px; color: var(--text-dim); margin: 14px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+
+  input[type="text"], textarea, input[type="number"] {
+    width: 100%;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-family: var(--sans);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 60px; font-family: var(--mono); font-size: 12px; }
+
+  .hint { font-size: 11px; color: var(--text-dim); margin-top: 6px; line-height: 1.4; }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .slider-row span { font-family: var(--mono); font-size: 12px; color: var(--text-dim); min-width: 48px; text-align: right; }
+
+  button {
+    font-family: var(--sans); font-weight: 600; font-size: 13px;
+    border: none; border-radius: 8px; padding: 11px 16px; cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-start {
+    background: linear-gradient(135deg, var(--accent), #7c6cff);
+    color: white; width: 100%; margin-top: 18px;
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .btn-stop {
+    background: var(--bg-panel-2); border: 1px solid var(--risk-high);
+    color: var(--risk-high); width: 100%; margin-top: 8px;
+  }
+
+  /* Кнопка повтора на карточке */
+  .btn-retry-card {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--risk-high);
+    color: var(--risk-high);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-retry-card:hover { background: rgba(239,90,90,0.12); }
+
+  /* Кнопка повтора в модалке */
+  .btn-retry-modal {
+    background: rgba(239,90,90,0.12);
+    border: 1px solid var(--risk-high);
+    color: var(--risk-high);
+    font-size: 13px;
+    padding: 9px 18px;
+    border-radius: 8px;
+    margin-top: 16px;
+  }
+  .btn-retry-modal:hover { background: rgba(239,90,90,0.22); }
+
+  .status-line {
+    margin-top: 14px; font-family: var(--mono); font-size: 11px;
+    color: var(--text-dim); line-height: 1.5;
+    border-top: 1px solid var(--border); padding-top: 12px;
+  }
+
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .stat-card .num { font-family: var(--mono); font-size: 28px; font-weight: 700; line-height: 1; }
+  .stat-card .lbl { font-size: 11px; color: var(--text-dim); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-card.high .num { color: var(--risk-high); }
+
+  .filters { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .filters .slider-row { width: 220px; }
+  .checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+  .checkbox-row input { accent-color: var(--accent); }
+
+  select.platform-filter {
+    background: var(--bg-panel-2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 8px 10px; font-family: var(--sans); font-size: 12px;
+  }
+
+  /* ============ СЕТКА ТАЙЛОВ (стиль TikTok) ============ */
+  .video-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+
+  .video-card {
+    position: relative;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 9 / 16;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.2s;
+    display: block; /* переопределяем grid */
+    padding: 0;
+    grid-template-columns: unset;
+    gap: unset;
+    align-items: unset;
+  }
+  .video-card:hover { transform: scale(1.03); border-color: var(--accent); }
+  .video-card.has-error { border-color: rgba(239,90,90,0.4); }
+  .video-card.has-error:hover { border-color: var(--risk-high); }
+
+  .video-card.new-arrival { animation: arrive 1.2s ease-out; }
+  @keyframes arrive {
+    0%  { opacity: 0; transform: scale(0.92); }
+    60% { opacity: 1; transform: scale(1.04); }
+    100%{ transform: scale(1); }
+  }
+
+  /* Превью — фоновое изображение на весь тайл */
+  .tile-thumb {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  /* Плейсхолдер когда нет превью */
+  .tile-no-thumb {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-panel-2);
+    font-size: 32px; color: var(--border);
+  }
+
+  /* Градиент снизу для читаемости текста */
+  .tile-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 35%,
+      rgba(0,0,0,0.55) 65%,
+      rgba(0,0,0,0.88) 100%
+    );
+  }
+
+  /* Бейдж риска — правый верхний угол */
+  .tile-score {
+    position: absolute; top: 8px; right: 8px;
+    font-family: var(--mono); font-weight: 700; font-size: 13px;
+    padding: 3px 8px; border-radius: 8px;
+    backdrop-filter: blur(6px);
+    border: 1.5px solid;
+    line-height: 1.2;
+  }
+  .tile-score.low    { color: var(--risk-low);  border-color: var(--risk-low);  background: rgba(0,0,0,0.45); }
+  .tile-score.mid    { color: var(--risk-mid);  border-color: var(--risk-mid);  background: rgba(0,0,0,0.45); }
+  .tile-score.high   { color: var(--risk-high); border-color: var(--risk-high); background: rgba(0,0,0,0.55);
+                       box-shadow: 0 0 10px var(--risk-high-glow); }
+  .tile-score.pending{ color: var(--text-dim);  border-color: var(--border);    background: rgba(0,0,0,0.45); }
+
+  /* Платформа — левый верхний угол */
+  .tile-platform {
+    position: absolute; top: 8px; left: 8px;
+    font-family: var(--mono); font-size: 9px; font-weight: 700;
+    padding: 2px 7px; border-radius: 99px;
+    text-transform: uppercase; letter-spacing: 0.04em;
+    backdrop-filter: blur(6px);
+  }
+  .tile-platform.tiktok    { color: var(--tt-color); border: 1px solid var(--tt-color); background: rgba(0,0,0,0.5); }
+  .tile-platform.instagram { color: var(--ig-color); border: 1px solid var(--ig-color); background: rgba(0,0,0,0.5); }
+  .tile-platform.manual    { color: var(--text-dim); border: 1px solid var(--border);   background: rgba(0,0,0,0.5); }
+
+  /* Нижняя зона с текстом */
+  .tile-info {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 10px 10px 10px;
+  }
+  .tile-author {
+    font-size: 12px; font-weight: 700; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 3px; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+  .tile-caption {
+    font-size: 10px; color: rgba(255,255,255,0.75);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.35;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  }
+  .tile-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .tile-tags .scam-tag { font-size: 9px; padding: 1px 6px; }
+
+  /* Статус «в обработке» / ошибка — строка над автором */
+  .tile-status {
+    font-family: var(--mono); font-size: 9px; text-transform: uppercase;
+    letter-spacing: 0.04em; margin-bottom: 4px;
+  }
+  .tile-status.processing { color: var(--accent); }
+  .tile-status.error      { color: var(--risk-high); }
+
+  /* Кнопка повтора поверх тайла */
+  .tile-retry {
+    position: absolute; bottom: 8px; right: 8px;
+    background: rgba(239,90,90,0.85); border: none;
+    color: #fff; font-size: 10px; font-weight: 700;
+    padding: 4px 9px; border-radius: 6px; backdrop-filter: blur(4px);
+    z-index: 2;
+  }
+  .tile-retry:hover { background: var(--risk-high); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); font-size: 13px; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 24px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 680px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 26px;
+  }
+  .modal h3 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; word-break: break-word; }
+  .modal .modal-meta { font-family: var(--mono); font-size: 11px; color: var(--text-dim); margin-bottom: 18px; }
+  .modal-section { margin-top: 16px; }
+  .modal-section h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin: 0 0 8px; }
+  .modal-section .content {
+    font-size: 13px; line-height: 1.6; white-space: pre-wrap;
+    background: var(--bg-panel-2); border-radius: 8px; padding: 12px 14px;
+  }
+  .modal-section .content.error-content { color: var(--risk-high); }
+  .modal-close { position: absolute; top: 18px; right: 18px; background: none; color: var(--text-dim); font-size: 20px; padding: 4px 10px; }
+  .modal-wrap { position: relative; }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* === Превью в модалке === */
+  .modal-thumb {
+    width: 100%; max-height: 220px; object-fit: cover;
+    border-radius: 8px; margin-bottom: 14px; display: block;
+  }
+
+  /* Скам-теги и прочее — без изменений */
+  .scam-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .scam-tag {
+    font-size: 10px; padding: 2px 8px; border-radius: 99px;
+    border: 1px solid; font-weight: 600; white-space: nowrap;
+    font-family: var(--mono); letter-spacing: 0.02em;
+  }
+  .scam-tag.casino  { color: #f4a261; border-color: rgba(244,162,97,0.5); background: rgba(244,162,97,0.08); }
+  .scam-tag.pyramid { color: #ef5a5a; border-color: rgba(239,90,90,0.5); background: rgba(239,90,90,0.08); }
+  .scam-tag.invest  { color: #e0b13a; border-color: rgba(224,177,58,0.5); background: rgba(224,177,58,0.08); }
+  .scam-tag.referral{ color: #a78bfa; border-color: rgba(167,139,250,0.5); background: rgba(167,139,250,0.08); }
+  .scam-tag.crypto  { color: #36c98a; border-color: rgba(54,201,138,0.5); background: rgba(54,201,138,0.08); }
+
+  /* === Поиск === */
+  .search-input {
+    flex: 1; min-width: 160px;
+    background: var(--bg-panel-2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: 8px 11px;
+    font-family: var(--sans); font-size: 12px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--text-dim); }
+
+  /* === Вкладки === */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    background: none; border: none; border-bottom: 2px solid transparent;
+    color: var(--text-dim); font-size: 13px; font-weight: 600;
+    padding: 10px 16px; margin-bottom: -1px; cursor: pointer;
+    transition: color 0.2s, border-color 0.2s; border-radius: 0;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* === Страница «О системе» === */
+  .about-page { padding: 4px 0; }
+  .pipeline-steps { display: flex; gap: 0; flex-wrap: wrap; margin: 20px 0 28px; }
+  .pipe-step {
+    flex: 1; min-width: 140px; background: var(--bg-panel-2);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 14px; position: relative; margin: 4px;
+  }
+  .pipe-step .step-icon { font-size: 24px; margin-bottom: 8px; }
+  .pipe-step .step-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .pipe-step .step-desc { font-size: 11px; color: var(--text-dim); line-height: 1.5; }
+  .pipe-step .step-badge {
+    position: absolute; top: -8px; left: 14px;
+    background: var(--accent); color: white;
+    font-size: 9px; font-family: var(--mono); font-weight: 700;
+    padding: 2px 7px; border-radius: 99px;
+  }
+  .tech-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
+  .tech-card {
+    background: var(--bg-panel-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .tech-card .tech-name { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .tech-card .tech-role { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+  .about-section-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-dim); font-weight: 600; margin: 24px 0 10px;
+  }
+  .score-legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .score-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .score-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>🛡️ АнтиСкам</h1>
+    <span class="tag">TikTok + Instagram Monitor</span>
+  </div>
+  <div class="conn-status">
+    <span class="pulse-dot" id="connDot"></span>
+    <span id="connLabel">Подключение...</span>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="controlPanel">
+    <h2>Источники мониторинга</h2>
+
+    <div class="platform-block">
+      <div class="ph"><span class="platform-dot tiktok"></span> TikTok</div>
+      <label for="ttHashtags">Хэштеги (через запятую)</label>
+      <input type="text" id="ttHashtags" placeholder="casino, заработок, инвестиции">
+      <label for="ttAccounts">Аккаунты (через запятую)</label>
+      <input type="text" id="ttAccounts" placeholder="example_account">
+    </div>
+
+    <div class="platform-block">
+      <div class="ph"><span class="platform-dot instagram"></span> Instagram</div>
+      <label for="igHashtags">Хэштеги (через запятую)</label>
+      <input type="text" id="igHashtags" placeholder="casino, crypto, easymoney">
+      <label for="igAccounts">Аккаунты (через запятую, без @)</label>
+      <input type="text" id="igAccounts" placeholder="example_account">
+      <div class="hint">Discovery в Instagram требует авторизованную сессию (куки) на сервере — без них найдёт 0 видео. Ручные ссылки ниже работают независимо от этого.</div>
+    </div>
+
+    <label for="manualUrls">Ручные ссылки (запасной источник, по одной на строку)</label>
+    <textarea id="manualUrls" placeholder="https://www.tiktok.com/@user/video/123...
+https://www.instagram.com/reel/Abc123.../"></textarea>
+    <div class="hint">Платформа определяется автоматически по домену в ссылке — TikTok и Instagram можно мешать в одном списке.</div>
+
+    <label for="interval">Интервал опроса</label>
+    <div class="slider-row">
+      <input type="range" id="interval" min="10" max="300" step="10" value="30">
+      <span id="intervalVal">30с</span>
+    </div>
+
+    <button class="btn-start" id="btnStart">▶ Запустить мониторинг</button>
+    <button class="btn-stop" id="btnStop" disabled>⏹ Остановить</button>
+
+    <div class="status-line" id="statusLine">Мониторинг не запущен.</div>
+  </section>
+
+  <section>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('feed', this)">📋 Лента видео</button>
+      <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ О системе</button>
+    </div>
+
+    <!-- ===== ВКЛАДКА: ЛЕНТА ===== -->
+    <div class="tab-pane active" id="tab-feed">
+    <div class="stats-row">
+      <div class="stat-card"><div class="num" id="statTotal">0</div><div class="lbl">Обработано</div></div>
+      <div class="stat-card"><div class="num" id="statProgress">0</div><div class="lbl">В обработке</div></div>
+      <div class="stat-card high"><div class="num" id="statHigh">0</div><div class="lbl">Высокий риск</div></div>
+    </div>
+
+    <div class="filters">
+      <div class="slider-row">
+        <label style="margin:0; white-space:nowrap;">Мин. риск</label>
+        <input type="range" id="minScore" min="0" max="100" step="5" value="0">
+        <span id="minScoreVal">0</span>
+      </div>
+      <select class="platform-filter" id="platformFilter">
+        <option value="">Все платформы</option>
+        <option value="tiktok">TikTok</option>
+        <option value="instagram">Instagram</option>
+      </select>
+      <div class="checkbox-row">
+        <input type="checkbox" id="onlyUnreviewed">
+        <label style="margin:0;">Только непросмотренные</label>
+      </div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <input class="search-input" type="text" id="searchInput" placeholder="🔍 Поиск по транскрипту, автору, подписи...">
+    </div>
+
+    <div class="video-list" id="videoList">
+      <div class="empty-state">Видео появятся здесь после запуска мониторинга.</div>
+    </div>
+    </div><!-- /tab-feed -->
+
+    <!-- ===== ВКЛАДКА: О СИСТЕМЕ ===== -->
+    <div class="tab-pane" id="tab-about">
+    <div class="about-page">
+      <p style="color:var(--text-dim);font-size:13px;line-height:1.6;margin-top:0;">
+        <strong style="color:var(--text)">АнтиСкам</strong> — система автоматического мониторинга TikTok и Instagram
+        для выявления мошеннического контента: незаконных казино, финансовых пирамид,
+        агрессивных инвестиционных схем и реферального фрода.
+      </p>
+
+      <div class="about-section-title">Пайплайн обработки</div>
+      <div class="pipeline-steps">
+        <div class="pipe-step">
+          <div class="step-badge">01</div>
+          <div class="step-icon">🔍</div>
+          <div class="step-title">Сбор</div>
+          <div class="step-desc">Сканирование хэштегов и аккаунтов через TikTok / Instagram API. Поддержка ручных ссылок.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="step-badge">02</div>
+          <div class="step-icon">⬇️</div>
+          <div class="step-title">Загрузка</div>
+          <div class="step-desc">yt-dlp скачивает видео. Адаптивное управление очередью — параллельная обработка без перегрузки.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="step-badge">03</div>
+          <div class="step-icon">🎙️</div>
+          <div class="step-title">Транскрипция</div>
+          <div class="step-desc">OpenAI Whisper извлекает аудио и распознаёт речь. Поддержка русского языка.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="step-badge">04</div>
+          <div class="step-icon">🤖</div>
+          <div class="step-title">AI-анализ</div>
+          <div class="step-desc">Gemini 2.5 Flash получает кадры + транскрипт и выдаёт структурированный вердикт с risk_score 0–100.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="step-badge">05</div>
+          <div class="step-icon">📊</div>
+          <div class="step-title">Дашборд</div>
+          <div class="step-desc">Live-обновление через WebSocket. Фильтрация, поиск по транскрипту, ручная проверка.</div>
+        </div>
+      </div>
+
+      <div class="about-section-title">Шкала риска</div>
+      <div class="score-legend">
+        <div class="score-item"><div class="score-dot" style="background:var(--text-dim)"></div> <span>0 — нет данных / в обработке</span></div>
+        <div class="score-item"><div class="score-dot" style="background:var(--risk-low)"></div> <span>0–29 — признаков мошенничества нет</span></div>
+        <div class="score-item"><div class="score-dot" style="background:var(--risk-mid)"></div> <span>30–69 — подозрительный контент</span></div>
+        <div class="score-item"><div class="score-dot" style="background:var(--risk-high)"></div> <span>70–100 — высокий риск мошенничества</span></div>
+      </div>
+
+      <div class="about-section-title">Детектируемые категории</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;">
+        <span class="scam-tag casino">🎰 Казино / ставки</span>
+        <span class="scam-tag pyramid">🔺 Финансовая пирамида</span>
+        <span class="scam-tag invest">📈 Агрессивные инвестиции</span>
+        <span class="scam-tag referral">🔗 Реферальные схемы</span>
+        <span class="scam-tag crypto">💰 Крипто-скам</span>
+      </div>
+
+      <div class="about-section-title">Технологический стек</div>
+      <div class="tech-grid">
+        <div class="tech-card"><div class="tech-name">FastAPI</div><div class="tech-role">REST API + WebSocket сервер. Асинхронная обработка событий в реальном времени.</div></div>
+        <div class="tech-card"><div class="tech-name">OpenAI Whisper</div><div class="tech-role">Speech-to-text модель для транскрипции аудиодорожки видео.</div></div>
+        <div class="tech-card"><div class="tech-name">Gemini 2.5 Flash</div><div class="tech-role">Мультимодальный LLM — анализирует одновременно кадры и текст.</div></div>
+        <div class="tech-card"><div class="tech-name">yt-dlp</div><div class="tech-role">Загрузка видео с TikTok и Instagram без официального API.</div></div>
+        <div class="tech-card"><div class="tech-name">SQLite</div><div class="tech-role">Хранение видео, результатов анализа и истории проверок.</div></div>
+        <div class="tech-card"><div class="tech-name">OpenCV + PIL</div><div class="tech-role">Адаптивная нарезка кадров — равномерно по длительности видео.</div></div>
+      </div>
+    </div>
+    </div><!-- /tab-about -->
+
+  </section>
+</main>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-wrap">
+    <div class="modal" id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+// === Определение тегов мошенничества по тексту reasons ===
+const SCAM_TAG_RULES = [
+  { key: "casino",   emoji: "🎰", label: "Казино",       words: ["казино","ставк","азартн","слот","букмекер","casino","bet","gambling","poker"] },
+  { key: "pyramid",  emoji: "🔺", label: "Пирамида",     words: ["пирамид","сетев","матриц","mlm","вложи","взнос","network","matrix"] },
+  { key: "invest",   emoji: "📈", label: "Инвестиции",   words: ["инвестиц","доход","заработ","прибыл","пассивн","вложен","процент","возврат","invest","profit","income","earn"] },
+  { key: "referral", emoji: "🔗", label: "Реферал",      words: ["реферал","ссылк","регистрац","промокод","пригласи","referr","promo"] },
+  { key: "crypto",   emoji: "💰", label: "Крипто-скам",  words: ["крипт","биткоин","токен","nft","блокчейн","crypto","bitcoin","token","defi"] },
+];
+
+function detectScamTags(reasons) {
+  if (!reasons || !reasons.length) return [];
+  const text = reasons.join(" ").toLowerCase();
+  const found = [];
+  for (const rule of SCAM_TAG_RULES) {
+    if (rule.words.some(w => text.includes(w))) found.push(rule);
+  }
+  return found;
+}
+
+function renderScamTags(reasons) {
+  const tags = detectScamTags(reasons);
+  if (!tags.length) return "";
+  return `<div class="scam-tags">${tags.map(t =>
+    `<span class="scam-tag ${t.key}">${t.emoji} ${t.label}</span>`
+  ).join("")}</div>`;
+}
+
+// === Переключение вкладок ===
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  btn.classList.add("active");
+}
+
+const API = "";
+let videos = {};
+let ws = null;
+
+function connectWS() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}/ws/live`);
+
+  ws.onopen = () => setConnStatus(true);
+  ws.onclose = () => { setConnStatus(false); setTimeout(connectWS, 2000); };
+  ws.onerror = () => setConnStatus(false);
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    handleWsEvent(msg.type, msg.payload);
+  };
+}
+
+function setConnStatus(live) {
+  document.getElementById("connDot").classList.toggle("live", live);
+  document.getElementById("connLabel").textContent = live ? "Live" : "Переподключение...";
+}
+
+function handleWsEvent(type, payload) {
+  if (type === "video_discovered") {
+    if (!videos[payload.video_id]) {
+      videos[payload.video_id] = {
+        id: payload.video_id, url: payload.url, author: payload.author,
+        caption: payload.caption, source_query: payload.source_query,
+        platform: payload.platform || guessPlatform(payload.video_id, payload.url),
+        status: "discovered", risk_score: null, verdict: null,
+        summary: "", reasons: [], transcript: "", error_message: null,
+        thumbnail_url: payload.thumbnail_url || null, _isNew: true,
+      };
+      renderVideoList();
+    }
+  } else if (type === "video_status") {
+    const v = videos[payload.video_id];
+    if (v) {
+      v.status = payload.status;
+      if (payload.risk_score !== undefined) v.risk_score = payload.risk_score;
+      if (payload.verdict !== undefined) v.verdict = payload.verdict;
+      if (payload.summary !== undefined) v.summary = payload.summary;
+      if (payload.error_message !== undefined) v.error_message = payload.error_message;
+      if (payload.thumbnail_url !== undefined) v.thumbnail_url = payload.thumbnail_url;
+      // При сбросе через retry — чистим ошибку
+      if (payload.status === "discovered") {
+        v.error_message = null;
+        v.risk_score = null;
+        v.verdict = null;
+        v.summary = "";
+      }
+      renderVideoList();
+    } else {
+      fetchVideos();
+    }
+  } else if (type === "poll_tick" || type === "monitoring_started" || type === "monitoring_stopped" || type === "poll_error") {
+    document.getElementById("statusLine").textContent = payload.message || payload.log || "";
+    fetchStats();
+  }
+}
+
+function guessPlatform(id, url) {
+  if (id && id.startsWith("instagram_")) return "instagram";
+  if (id && id.startsWith("tiktok_")) return "tiktok";
+  if (url && url.includes("instagram.com")) return "instagram";
+  if (url && url.includes("tiktok.com")) return "tiktok";
+  return "manual";
+}
+
+async function fetchVideos() {
+  const minScore = document.getElementById("minScore").value;
+  const onlyUnreviewed = document.getElementById("onlyUnreviewed").checked;
+  const platform = document.getElementById("platformFilter").value;
+  const search = document.getElementById("searchInput").value.trim();
+  const params = new URLSearchParams({min_score: minScore, only_unreviewed: onlyUnreviewed});
+  if (platform) params.set("platform", platform);
+  if (search) params.set("search", search);
+  const res = await fetch(`${API}/api/videos?${params.toString()}`);
+  const data = await res.json();
+  videos = {};
+  for (const r of data) {
+    videos[r.id] = {
+      id: r.id, url: r.url, author: r.author, caption: r.caption,
+      source_query: r.source_query, status: r.status,
+      platform: r.platform || guessPlatform(r.id, r.url),
+      risk_score: r.risk_score, verdict: r.verdict, summary: r.summary,
+      reasons: r.reasons || [], transcript: r.transcript,
+      error_message: r.error_message || null,
+      reviewed: r.reviewed,
+      thumbnail_url: r.thumbnail_url || null,
+    };
+  }
+  renderVideoList();
+}
+
+async function fetchStats() {
+  const res = await fetch(`${API}/api/stats`);
+  const s = await res.json();
+  document.getElementById("statTotal").textContent = s.total;
+  document.getElementById("statProgress").textContent = s.in_progress;
+  document.getElementById("statHigh").textContent = s.high_risk;
+}
+
+async function startMonitoring() {
+  const ttHashtags = document.getElementById("ttHashtags").value.split(",").map(s => s.trim()).filter(Boolean);
+  const ttAccounts = document.getElementById("ttAccounts").value.split(",").map(s => s.trim()).filter(Boolean);
+  const igHashtags = document.getElementById("igHashtags").value.split(",").map(s => s.trim()).filter(Boolean);
+  const igAccounts = document.getElementById("igAccounts").value.split(",").map(s => s.trim()).filter(Boolean);
+  const manualUrls = document.getElementById("manualUrls").value.split("\n").map(s => s.trim()).filter(Boolean);
+  const interval_sec = parseInt(document.getElementById("interval").value, 10);
+
+  const body = {
+    tiktok_hashtags: ttHashtags, tiktok_accounts: ttAccounts,
+    instagram_hashtags: igHashtags, instagram_accounts: igAccounts,
+    manual_urls: manualUrls, interval_sec,
+  };
+
+  const res = await fetch(`${API}/api/monitoring/start`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  document.getElementById("statusLine").textContent = data.message;
+  if (data.ok) {
+    document.getElementById("btnStart").disabled = true;
+    document.getElementById("btnStop").disabled = false;
+  }
+}
+
+async function stopMonitoring() {
+  const res = await fetch(`${API}/api/monitoring/stop`, {method: "POST"});
+  const data = await res.json();
+  document.getElementById("statusLine").textContent = data.message;
+  document.getElementById("btnStart").disabled = false;
+  document.getElementById("btnStop").disabled = true;
+}
+
+// Повторная обработка видео с ошибкой
+async function retryVideo(videoId, event) {
+  event.stopPropagation(); // не открывать модалку при клике на кнопку
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = "...";
+
+  try {
+    const res = await fetch(`${API}/api/videos/${videoId}/retry`, {method: "POST"});
+    if (!res.ok) throw new Error(await res.text());
+    // Статус обновится через WS, но на всякий случай обновим локально
+    if (videos[videoId]) {
+      videos[videoId].status = "discovered";
+      videos[videoId].error_message = null;
+      videos[videoId].risk_score = null;
+      videos[videoId].verdict = null;
+      videos[videoId].summary = "";
+      renderVideoList();
+    }
+    // Закрыть модалку если открыта для этого видео
+    closeModal();
+    // Обновить статистику и список с сервера
+    fetchStats();
+    fetchVideos();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = "↺ Повторить";
+    alert("Не удалось сбросить: " + e.message);
+  }
+}
+
+function riskClass(score) {
+  if (score === null || score === undefined) return "pending";
+  if (score < 0) return "pending";  // ИСПРАВЛЕНО: -1 = нет анализа (COALESCE), не высокий риск
+  if (score < 30) return "low";
+  if (score < 70) return "mid";
+  return "high";
+}
+
+const STATUS_LABELS = {
+  discovered: "В очереди", downloading: "Скачивание", downloaded: "Скачано",
+  analyzing: "Анализ...", done: "Готово", error: "Ошибка",
+};
+
+const PLATFORM_LABELS = { tiktok: "TikTok", instagram: "Instagram", manual: "Ручная" };
+
+function renderVideoList() {
+  const list = Object.values(videos).sort((a, b) => {
+    const sa = a.risk_score ?? -2, sb = b.risk_score ?? -2;
+    return sb - sa;
+  });
+  const container = document.getElementById("videoList");
+
+  if (list.length === 0) {
+    container.innerHTML = '<div class="empty-state">Видео появятся здесь после запуска мониторинга.</div>';
+    return;
+  }
+
+  container.innerHTML = "";
+  for (const v of list) {
+    const card = document.createElement("div");
+    const isError = v.status === "error";
+    card.className = "video-card" + (v._isNew ? " new-arrival" : "") + (isError ? " has-error" : "");
+    v._isNew = false;
+
+    const rClass = riskClass(v.risk_score);
+    const badgeText = v.risk_score === null || v.risk_score === undefined
+      ? "···" : (v.risk_score < 0 ? "?" : v.risk_score);
+
+    const platformClass = v.platform || "manual";
+    const platformLabel = PLATFORM_LABELS[platformClass] || platformClass;
+
+    // Фоновое превью или плейсхолдер
+    const thumbHtml = v.thumbnail_url
+      ? `<img class="tile-thumb" src="${escapeHtml(v.thumbnail_url)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : `<div class="tile-no-thumb">🎬</div>`;
+
+    // Статус в обработке / ошибка
+    const statusClass = isError ? "error" : (v.status !== "done" && v.status !== "discovered") ? "processing" : "";
+    const statusLabel = isError ? "⚠ Ошибка"
+      : v.status === "analyzing" ? "⏳ Анализ..."
+      : v.status === "downloading" ? "⬇ Скачивание"
+      : v.status === "downloaded" ? "✓ Скачано"
+      : "";
+    const statusLine = statusLabel
+      ? `<div class="tile-status ${statusClass}">${statusLabel}</div>` : "";
+
+    // Кнопка повтора
+    const retryBtn = isError
+      ? `<button class="tile-retry" onclick="retryVideo('${escapeHtml(v.id)}', event)">↺ Повтор</button>`
+      : "";
+
+    // Теги — показываем только при успешном анализе с ненулевым риском.
+    // risk_score=0 означает «ничего не найдено», risk_score=-1 — ошибку анализа.
+    const tagsHtml = (v.reasons && v.reasons.length && v.risk_score > 0)
+      ? `<div class="tile-tags">${detectScamTags(v.reasons).map(t =>
+          `<span class="scam-tag ${t.key}">${t.emoji} ${t.label}</span>`).join("")}</div>`
+      : "";
+
+    const caption = v.summary || v.caption || "";
+
+    card.innerHTML = `
+      ${thumbHtml}
+      <div class="tile-overlay"></div>
+      <span class="tile-score ${rClass}">${badgeText}</span>
+      <span class="tile-platform ${platformClass}">${platformLabel}</span>
+      <div class="tile-info">
+        ${statusLine}
+        <div class="tile-author">${v.author ? "@" + escapeHtml(v.author) : "—"}</div>
+        ${caption ? `<div class="tile-caption">${escapeHtml(caption)}</div>` : ""}
+        ${tagsHtml}
+      </div>
+      ${retryBtn}
+    `;
+    card.onclick = () => openModal(v);
+    container.appendChild(card);
+  }
+}
+
+function escapeHtml(s) {
+  const div = document.createElement("div");
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+function openModal(v) {
+  const modal = document.getElementById("modalContent");
+  const isError = v.status === "error";
+  const reasonsHtml = (v.reasons && v.reasons.length)
+    ? v.reasons.map(r => "• " + escapeHtml(r)).join("\n") : "—";
+  const platformClass = v.platform || "manual";
+  const platformLabel = PLATFORM_LABELS[platformClass] || platformClass;
+
+  const errorSection = isError
+    ? `<div class="modal-section">
+        <h4>Причина ошибки</h4>
+        <div class="content error-content">${escapeHtml(v.error_message || "нет деталей")}</div>
+       </div>
+       <button class="btn-retry-modal" onclick="retryVideo('${escapeHtml(v.id)}', event)">↺ Повторить обработку</button>`
+    : "";
+
+  modal.innerHTML = `
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3><a href="${v.url}" target="_blank" style="color: var(--accent); text-decoration:none;">${escapeHtml(v.url)}</a></h3>
+    ${v.thumbnail_url ? `<img class="modal-thumb" src="${escapeHtml(v.thumbnail_url)}" alt="превью" onerror="this.style.display='none'">` : ""}
+    <div class="modal-meta">
+      <span class="platform-pill ${platformClass}">${platformLabel}</span>
+      &nbsp;Автор: @${escapeHtml(v.author || "—")} · Источник: ${escapeHtml(v.source_query || "—")} · Статус: ${STATUS_LABELS[v.status] || v.status}
+    </div>
+    ${errorSection}
+    <div class="modal-section">
+      <h4>Заключение ИИ</h4>
+      <div class="content">${escapeHtml(v.summary || "Анализ ещё не готов.")}</div>
+    </div>
+    <div class="modal-section">
+      <h4>Факторы риска</h4>
+      <div class="content">${reasonsHtml}</div>
+    </div>
+    <div class="modal-section">
+      <h4>Распознанная речь</h4>
+      <div class="content">${escapeHtml(v.transcript || "—")}</div>
+    </div>
+  `;
+  document.getElementById("modalBackdrop").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modalBackdrop").classList.remove("open");
+}
+document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+  if (e.target.id === "modalBackdrop") closeModal();
+});
+
+document.getElementById("interval").addEventListener("input", (e) => {
+  document.getElementById("intervalVal").textContent = e.target.value + "с";
+});
+document.getElementById("minScore").addEventListener("input", (e) => {
+  document.getElementById("minScoreVal").textContent = e.target.value;
+  fetchVideos();
+});
+document.getElementById("onlyUnreviewed").addEventListener("change", fetchVideos);
+document.getElementById("platformFilter").addEventListener("change", fetchVideos);
+document.getElementById("btnStart").addEventListener("click", startMonitoring);
+document.getElementById("btnStop").addEventListener("click", stopMonitoring);
+
+// Поиск с дебаунсом 400мс чтобы не спамить запросами при вводе
+let _searchTimer = null;
+document.getElementById("searchInput").addEventListener("input", () => {
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(fetchVideos, 400);
+});
+
+connectWS();
+fetchVideos();
+fetchStats();
+setInterval(fetchStats, 5000);
+
+fetch(`${API}/api/monitoring/status`).then(r => r.json()).then(s => {
+  if (s.running) {
+    document.getElementById("btnStart").disabled = true;
+    document.getElementById("btnStop").disabled = false;
+    const tt = s.sources?.tiktok || {};
+    const ig = s.sources?.instagram || {};
+    document.getElementById("ttHashtags").value = (tt.hashtags || []).join(", ");
+    document.getElementById("ttAccounts").value = (tt.accounts || []).join(", ");
+    document.getElementById("igHashtags").value = (ig.hashtags || []).join(", ");
+    document.getElementById("igAccounts").value = (ig.accounts || []).join(", ");
+    document.getElementById("manualUrls").value = (s.manual_urls || []).join("\n");
+  }
+  document.getElementById("statusLine").textContent = s.last_poll_log || "Мониторинг не запущен.";
+});
+</script>
+</body>
+</html> 
