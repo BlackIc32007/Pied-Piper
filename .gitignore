@@ -1,5 +1,17 @@
-__pycache__/
-.venv/
+# Секреты и окружение
 .env
+.venv/
+__pycache__/
+
+# Базы данных
+data/*.db
+data/*.db-shm
+data/*.db-wal
+
+# Загрузки и медиа
+downloads/
+static/thumbnails/
+
+# Файлы аутентификации
 cookies.txt
 inst_cookies.txt
