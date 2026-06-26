@@ -9,6 +9,7 @@ data/*.db-shm
 data/*.db-wal
 
 # Загрузки и медиа
+data/
 downloads/
 static/thumbnails/
 
